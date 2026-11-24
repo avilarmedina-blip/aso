@@ -43,9 +43,9 @@ services:
     networks:
       - ansible-net
 
-volumes:
-  home-control:
-
 networks:
   ansible-net:
     external: true
+
+volumes:
+  home-control:
