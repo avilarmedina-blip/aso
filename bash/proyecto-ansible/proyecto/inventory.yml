@@ -1,0 +1,11 @@
+---
+all:
+  children:
+    webservers:
+      hosts:
+        web1:
+        web2:
+    dbservers:
+      hosts:
+        db1:
+        db2:

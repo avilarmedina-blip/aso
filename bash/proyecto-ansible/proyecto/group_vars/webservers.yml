@@ -1,0 +1,9 @@
+---
+web_config:
+  puerto: 80
+  raiz: /var/www/electroshop
+  paquetes:
+    - nginx
+    - php-fpm
+    - php-mysql
+    - curl

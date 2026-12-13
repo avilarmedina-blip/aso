@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>{{ tienda.nombre }} - Tienda de Electronica</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 40px; background: #f4f6f9; }
+    .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+    h1 { color: #0056b3; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Bienvenido a {{ tienda.nombre }}</h1>
+    <p>Tu tienda online de dispositivos electronicos y hardware.</p>
+    <hr>
+    <h3>Estado del Servidor Web</h3>
+    <ul>
+      <li><strong>Hostname:</strong> {{ ansible_facts['hostname'] }}</li>
+      <li><strong>Rol del nodo:</strong> {{ rol_nodo | default('Frontend Secundario (Alta Disponibilidad)') }}</li>
+      <li><strong>Sistema Operativo:</strong> {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}</li>
+      <li><strong>Kernel y Arquitectura:</strong> {{ ansible_facts['kernel'] }} ({{ ansible_facts['architecture'] }})</li>
+      <li><strong>Memoria RAM:</strong> {{ ansible_facts['memtotal_mb'] }} MB</li>
+    </ul>
+    <p><small>Contacto tecnico: {{ tienda.correo_soporte }}</small></p>
+  </div>
+</body>
+</html>

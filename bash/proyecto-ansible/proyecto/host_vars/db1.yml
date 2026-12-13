@@ -1,0 +1,3 @@
+---
+rol_nodo: "Base de Datos Principal (Escritura)"
+habilitar_backups: true

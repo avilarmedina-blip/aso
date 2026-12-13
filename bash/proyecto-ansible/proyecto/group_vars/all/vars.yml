@@ -1,0 +1,7 @@
+---
+tienda:
+  nombre: ElectroShop
+  dominio: electroshop.local
+  correo_soporte: soporte@electroshop.local
+  admin_user: admin_tienda
+  admin_password: "{{ vault_admin_pass }}"

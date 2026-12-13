@@ -1,0 +1,7 @@
+---
+db_config:
+  servicio: mariadb
+  puerto: 3306
+  nombre_bd: electroshop_db
+  usuario_bd: shop_user
+  password_bd: "{{ vault_db_pass }}"

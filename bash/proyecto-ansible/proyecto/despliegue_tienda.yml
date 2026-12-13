@@ -1,0 +1,144 @@
+---
+- name: Play 1 - Preparacion base y usuario administrador en todos los nodos
+  hosts: all
+  become: true
+  tasks:
+    - name: Actualizar cache de apt e instalar herramientas comunes
+      ansible.builtin.apt:
+        name:
+          - htop
+          - tree
+        state: present
+        update_cache: true
+
+    - name: Crear usuario administrador de la tienda usando Vault
+      ansible.builtin.user:
+        name: "{{ tienda.admin_user }}"
+        shell: /bin/bash
+        groups: sudo
+        append: true
+        create_home: true
+        password: "{{ tienda.admin_password | password_hash('sha512') }}"
+        update_password: on_create
+
+    - name: Crear estructura de directorios corporativos
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: "{{ tienda.admin_user }}"
+        group: "{{ tienda.admin_user }}"
+        mode: "0750"
+      loop:
+        - /opt/electroshop
+        - /opt/electroshop/logs
+        - /opt/electroshop/scripts
+
+- name: Play 2 - Despliegue del portal web de ElectroShop
+  hosts: webservers
+  become: true
+  tasks:
+    - name: Instalar paquetes del servidor web y PHP
+      ansible.builtin.apt:
+        name: "{{ item }}"
+        state: present
+      loop: "{{ web_config.paquetes }}"
+
+    - name: Crear directorio raiz de la tienda online
+      ansible.builtin.file:
+        path: "{{ web_config.raiz }}"
+        state: directory
+        owner: www-data
+        group: www-data
+        mode: "0755"
+
+    - name: Desplegar pagina principal desde plantilla Jinja2
+      ansible.builtin.template:
+        src: index.html.j2
+        dest: "{{ web_config.raiz }}/index.html"
+        owner: www-data
+        group: www-data
+        mode: "0644"
+      notify: Recargar Nginx
+
+    - name: Configurar ruta raiz en el sitio por defecto de Nginx
+      ansible.builtin.lineinfile:
+        path: /etc/nginx/sites-available/default
+        regexp: '^\s*root\s+'
+        line: "        root {{ web_config.raiz }};"
+      notify:
+        - Validar configuracion de Nginx
+        - Recargar Nginx
+
+    - name: Asegurar que Nginx esta arrancado y habilitado
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+
+  handlers:
+    - name: Validar configuracion de Nginx
+      ansible.builtin.command:
+        cmd: nginx -t
+      changed_when: false
+
+    - name: Recargar Nginx
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded
+
+- name: Play 3 - Configuracion de servidores de base de datos MariaDB
+  hosts: dbservers
+  become: true
+  tasks:
+    - name: Instalar MariaDB Server
+      ansible.builtin.apt:
+        name: mariadb-server
+        state: present
+
+    - name: Permitir conexiones desde los servidores web en MariaDB
+      ansible.builtin.lineinfile:
+        path: /etc/mysql/mariadb.conf.d/50-server.cnf
+        regexp: '^#?bind-address\s*='
+        line: 'bind-address            = 0.0.0.0'
+      notify: Reiniciar MariaDB
+
+    - name: Comprobar si existe el directorio de backups de BD
+      ansible.builtin.stat:
+        path: /var/backups/electroshop
+      register: backup_dir_stat
+
+    - name: Crear directorio de backups si no existe y el nodo tiene backups activos
+      ansible.builtin.file:
+        path: /var/backups/electroshop
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+      when:
+        - not backup_dir_stat.stat.exists
+        - habilitar_backups | default(false)
+
+    - name: Desplegar fichero de parametros de conexion de la tienda
+      ansible.builtin.copy:
+        dest: /etc/electroshop_db.conf
+        owner: root
+        group: root
+        mode: "0600"
+        content: |
+          DB_NAME={{ db_config.nombre_bd }}
+          DB_USER={{ db_config.usuario_bd }}
+          DB_PASS={{ db_config.password_bd }}
+          DB_PORT={{ db_config.puerto }}
+          NODO_ROL={{ rol_nodo | default('Replica de Lectura') }}
+
+    - name: Asegurar que MariaDB esta arrancado y habilitado
+      ansible.builtin.service:
+        name: "{{ db_config.servicio }}"
+        state: started
+        enabled: true
+
+  handlers:
+    - name: Reiniciar MariaDB
+      ansible.builtin.service:
+        name: "{{ db_config.servicio }}"
+        state: restarted
